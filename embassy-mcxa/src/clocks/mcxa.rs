@@ -64,6 +64,16 @@ mod sleep;
 #[path = "types.rs"]
 mod types;
 
+/// `CMC.CKCTRL[CKMODE]` value for light (WFE) sleep: gate only the core clock.
+///
+/// The small MCXA1xx parts (A13x/A142/A143/A152/A153) only support `0000b` (no
+/// gating) and `1111b` (full low-power gating), see MCXAP64M96FS3RM
+/// CKCTRL[CKMODE], so light sleep runs ungated there.
+#[cfg(not(feature = "_mcxa1xx_small"))]
+const CKMODE_LIGHT_SLEEP: pac::cmc::Ckmode = pac::cmc::Ckmode::Ckmode0001;
+#[cfg(feature = "_mcxa1xx_small")]
+const CKMODE_LIGHT_SLEEP: pac::cmc::Ckmode = pac::cmc::Ckmode::Ckmode0000;
+
 // Re-exports
 pub use config::VddLevel;
 pub(crate) use gate::default_register_value;
@@ -166,6 +176,7 @@ pub fn init(settings: ClocksConfig) -> Result<(), ClockError> {
 
     #[cfg(not(feature = "sosc-as-gpio"))]
     operator.configure_sosc()?;
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     operator.configure_spll()?;
 
     // Finally, setup main clock

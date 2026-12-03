@@ -6,6 +6,12 @@
 // Allow functions with too many args - we have a lot of HAL constructors like this for now
 #![allow(clippy::too_many_arguments)]
 
+/// Module for MCXA1xx-specific HAL drivers
+#[cfg(feature = "_mcxa1xx")]
+mod mcxa1xx_exclusive {
+    pub use crate::chips::mcxa1xx::init;
+}
+
 /// Module for MCXA2xx-specific HAL drivers
 ///
 /// NOTE: *for now*, some items are here because we haven't validated them on the MCXA5xx yet.
@@ -33,7 +39,7 @@ pub mod aoi;
 pub mod cdog;
 #[cfg(any(mcxa_mrcc5xx, mcxa_mrcc2xx))]
 pub mod clkout; // TODO: Add dummy driver to metadata
-#[cfg(any(mcxa_mrcc5xx, mcxa_mrcc2xx, feature = "_mcxn"))]
+#[cfg(any(mcxa_mrcc5xx, mcxa_mrcc2xx, feature = "_mcxn", feature = "_mcxa1xx"))]
 pub mod clocks;
 #[cfg(mcxa_cmp)]
 pub mod cmp;
@@ -100,6 +106,8 @@ pub mod wwdt;
 
 #[cfg(feature = "_mcxn")]
 pub use chips::mcxn::init;
+#[cfg(feature = "_mcxa1xx")]
+pub use mcxa1xx_exclusive::*;
 #[cfg(feature = "_mcxa2xx")]
 pub use mcxa2xx_exclusive::*;
 #[cfg(feature = "_mcxa5xx")]
@@ -140,7 +148,7 @@ pub(crate) fn init_time_driver(priority: interrupt::Priority) {
 }
 
 const HALS_SELECTED: usize = const {
-    cfg!(feature = "_mcxa2xx") as usize + cfg!(feature = "_mcxa5xx") as usize + cfg!(feature = "_mcxn") as usize
+    cfg!(feature = "_mcxa2xx") as usize + cfg!(feature = "_mcxa5xx") as usize + cfg!(feature = "_mcxn") as usize + cfg!(feature = "_mcxa1xx") as usize
 };
 
 /// Ensure exactly one chip feature is set.

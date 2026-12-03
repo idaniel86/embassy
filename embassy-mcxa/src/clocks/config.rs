@@ -122,6 +122,7 @@ pub struct ClocksConfig {
     pub main_clock: MainClockConfig,
     /// FIRC
     ///
+    /// * On MCXA1xx: FRO192, 48/64/96/192M clock source
     /// * On MCXA2xx: FRO180, 45/60/90/180M clock source
     /// * On MCXA5xx: FRO192, 48/64/96/196M clock source
     pub firc: Option<FircConfig>,
@@ -138,6 +139,7 @@ pub struct ClocksConfig {
     #[cfg(not(feature = "sosc-as-gpio"))]
     pub sosc: Option<SoscConfig>,
     /// SPLL
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub spll: Option<SpllConfig>,
 }
 
@@ -152,10 +154,11 @@ pub enum VddLevel {
     MidDriveMode,
 
     /// "Normal" voltage, 1.1v VDD Core
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
     NormalMode,
 
     /// Overdrive "OD" power, 1.2v VDD Core
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     OverDriveMode,
 }
 
@@ -291,12 +294,13 @@ pub enum MainClockSource {
     /// Clock derived from `fro_hf_root`, via the internal 45/60/90/180M clock source (45-180MHz)
     FircHfRoot,
     /// Clock derived from `clk_16k` (vdd core)
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
     RoscFro16K,
     /// Clock derived from `clk_32k` (vdd core)
     #[cfg(all(feature = "_mcxa5xx", not(feature = "rosc-32k-as-gpio")))]
     RoscOsc32K,
     /// Clock derived from `pll1_clk`, via the internal PLL
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     SPll1,
 }
 
@@ -483,7 +487,7 @@ pub enum FircFreqSel {
 }
 
 /// Selected FIRC frequency
-#[cfg(feature = "_mcxa5xx")]
+#[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
 #[derive(Debug, PartialEq)]
 pub enum FircFreqSel {
     /// 48MHz Output
@@ -510,7 +514,7 @@ impl FircFreqSel {
         }
     }
 
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
     pub(crate) fn to_freq_and_sel(&self) -> (u32, FreqSel) {
         match self {
             FircFreqSel::Mhz48 => {
@@ -681,7 +685,7 @@ impl Default for FircConfig {
         FircConfig {
             #[cfg(feature = "_mcxa2xx")]
             frequency: FircFreqSel::Mhz45,
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             frequency: FircFreqSel::Mhz48,
             power: PoweredClock::NormalEnabledDeepSleepDisabled,
             fro_hf_enabled: true,
@@ -714,7 +718,7 @@ impl Default for ClocksConfig {
             firc: Some(FircConfig {
                 #[cfg(feature = "_mcxa2xx")]
                 frequency: FircFreqSel::Mhz45,
-                #[cfg(feature = "_mcxa5xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
                 frequency: FircFreqSel::Mhz48,
                 power: PoweredClock::NormalEnabledDeepSleepDisabled,
                 fro_hf_enabled: true,
@@ -736,6 +740,7 @@ impl Default for ClocksConfig {
             osc32k: None,
             #[cfg(not(feature = "sosc-as-gpio"))]
             sosc: None,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             spll: None,
         }
     }

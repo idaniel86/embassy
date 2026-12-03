@@ -1,13 +1,13 @@
 //! Family-selected clock configuration and peripheral control.
 
-#[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+#[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx", feature = "_mcxa5xx"))]
 mod mcxa;
-#[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+#[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx", feature = "_mcxa5xx"))]
 pub use mcxa::*;
 
 #[cfg(feature = "_mcxn")]
 mod mcxn;
-#[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+#[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx", feature = "_mcxa5xx"))]
 pub(crate) use mcxa::default_register_value;
 #[cfg(any(mcxa_eim, mcxa_erm))]
 pub(crate) use mcxa::enable_ecc_ram_a_clock;

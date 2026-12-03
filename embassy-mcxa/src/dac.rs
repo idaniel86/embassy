@@ -3,8 +3,7 @@ use nxp_pac::dac::Dacrfs;
 use nxp_pac::port::Mux;
 
 use super::clocks::PoweredClock;
-use crate::clkout::Div4;
-use crate::clocks::periph_helpers::{DacClockSel, DacConfig};
+use crate::clocks::periph_helpers::{DacClockSel, DacConfig, Div4};
 use crate::clocks::{ClockError, Gate, WakeGuard, enable_and_reset};
 use crate::gpio::GpioPin;
 

@@ -14,7 +14,9 @@ use super::types::{Clock, ClockError, Clocks, PoweredClock};
 use crate::chips::{ClockLimits, clock_limits};
 use crate::pac;
 use crate::pac::cmc::Ckmode;
-use crate::pac::scg::{Range, Scs, Source};
+use crate::pac::scg::{Range, Scs};
+#[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+use crate::pac::scg::Source;
 use crate::pac::spc::{ActiveCfgCoreldoVddLvl, LpCfgBgmode as ActiveCfgBgmode, LpCfgBgmode, LpCfgCoreldoVddLvl, Vsm};
 
 /// The ClockOperator is a private helper type that contains the methods used
@@ -55,8 +57,9 @@ impl ClockOperator<'_> {
     fn active_limits(&self) -> &'static ClockLimits {
         match self.config.vdd_power.active_mode.level {
             VddLevel::MidDriveMode => &ClockLimits::MID_DRIVE,
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             VddLevel::NormalMode => &ClockLimits::NORMAL_DRIVE,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             VddLevel::OverDriveMode => &ClockLimits::OVER_DRIVE,
         }
     }
@@ -64,8 +67,9 @@ impl ClockOperator<'_> {
     fn low_power_limits(&self) -> &'static ClockLimits {
         match self.config.vdd_power.low_power_mode.level {
             VddLevel::MidDriveMode => &ClockLimits::MID_DRIVE,
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             VddLevel::NormalMode => &ClockLimits::NORMAL_DRIVE,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             VddLevel::OverDriveMode => &ClockLimits::OVER_DRIVE,
         }
     }
@@ -90,7 +94,7 @@ impl ClockOperator<'_> {
         // * Firc is enabled and default -> nop
         #[cfg(feature = "_mcxa2xx")]
         let default_freq = FircFreqSel::Mhz45;
-        #[cfg(feature = "_mcxa5xx")]
+        #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
         let default_freq = FircFreqSel::Mhz48;
         let is_default = self.config.firc.as_ref().is_some_and(|c| c.frequency == default_freq);
 
@@ -244,21 +248,24 @@ impl ClockOperator<'_> {
                 });
             }
 
-            // Halt and reset the div; then set our desired div.
-            self.syscon.frohfdiv().write(|w| {
-                w.set_halt(true);
-                w.set_reset(true);
-                w.set_div(d.into_bits());
-            });
-            // Then unhalt it, and reset it
-            self.syscon.frohfdiv().write(|w| {
-                w.set_halt(false);
-                w.set_reset(false);
-                w.set_div(d.into_bits());
-            });
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+            {
+                // Halt and reset the div; then set our desired div.
+                self.syscon.frohfdiv().write(|w| {
+                    w.set_halt(true);
+                    w.set_reset(true);
+                    w.set_div(d.into_bits());
+                });
+                // Then unhalt it, and reset it
+                self.syscon.frohfdiv().write(|w| {
+                    w.set_halt(false);
+                    w.set_reset(false);
+                    w.set_div(d.into_bits());
+                });
 
-            // Wait for clock to stabilize
-            while self.syscon.frohfdiv().read().unstab() {}
+                // Wait for clock to stabilize
+                while self.syscon.frohfdiv().read().unstab() {}
+            }
 
             // Store off the clock info
             self.clocks.fro_hf_div = Some(Clock {
@@ -338,21 +345,24 @@ impl ClockOperator<'_> {
                 });
             }
 
-            // Halt and reset the div; then set our desired div.
-            self.syscon.frolfdiv().write(|w| {
-                w.set_halt(true);
-                w.set_reset(true);
-                w.set_div(d.into_bits());
-            });
-            // Then unhalt it, and reset it
-            self.syscon.frolfdiv().modify(|w| {
-                w.set_halt(false);
-                w.set_reset(false);
-                w.set_div(d.into_bits());
-            });
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+            {
+                // Halt and reset the div; then set our desired div.
+                self.syscon.frolfdiv().write(|w| {
+                    w.set_halt(true);
+                    w.set_reset(true);
+                    w.set_div(d.into_bits());
+                });
+                // Then unhalt it, and reset it
+                self.syscon.frolfdiv().modify(|w| {
+                    w.set_halt(false);
+                    w.set_reset(false);
+                    w.set_div(d.into_bits());
+                });
 
-            // Wait for clock to stabilize
-            while self.syscon.frolfdiv().read().unstab() {}
+                // Wait for clock to stabilize
+                while self.syscon.frolfdiv().read().unstab() {}
+            }
 
             // Store off the clock info
             self.clocks.fro_lf_div = Some(Clock {
@@ -405,10 +415,15 @@ impl ClockOperator<'_> {
         // Gate 1: clk_16k1 to VDD_CORE/CORE_MAIN domain
         // Gate 2: clk_16k2 to VBAT domain (5xx only)
         self.vbat0.froclke().modify(|w| {
-            w.set_clke(0, *vsys_domain_active);
-            w.set_clke(1, *vdd_core_domain_active);
-            #[cfg(feature = "_mcxa5xx")]
-            w.set_clke(2, *vbat_domain_active);
+            #[cfg(feature = "_mcxa1xx")]
+            w.set_clke((*vsys_domain_active as u8) | ((*vdd_core_domain_active as u8) << 1));
+            #[cfg(not(feature = "_mcxa1xx"))]
+            {
+                w.set_clke(0, *vsys_domain_active);
+                w.set_clke(1, *vdd_core_domain_active);
+                #[cfg(feature = "_mcxa5xx")]
+                w.set_clke(2, *vbat_domain_active);
+            }
         });
 
         if *vsys_domain_active {
@@ -694,6 +709,13 @@ impl ClockOperator<'_> {
         Ok(())
     }
 
+    /// MCXA1xx has no SCG LDO (no LDOCSR), so there is nothing to enable.
+    #[cfg(feature = "_mcxa1xx")]
+    fn ensure_ldo_active(&mut self, _for_clock: &'static str, _for_power: &PoweredClock) -> Result<(), ClockError> {
+        Ok(())
+    }
+
+    #[cfg(not(feature = "_mcxa1xx"))]
     fn ensure_ldo_active(&mut self, for_clock: &'static str, for_power: &PoweredClock) -> Result<(), ClockError> {
         let bg_good = match for_power {
             PoweredClock::NormalEnabledDeepSleepDisabled => self.clocks.bandgap_active,
@@ -756,6 +778,9 @@ impl ClockOperator<'_> {
                     reason: "freq too low",
                 });
             }
+            #[cfg(feature = "_mcxa1xx")]
+            8_000_000..16_000_000 => Range::Freq16to20mHz,
+            #[cfg(not(feature = "_mcxa1xx"))]          
             8_000_000..16_000_000 => Range::Freq16to20mhz,
             16_000_000..25_000_000 => Range::LowFreq,
             25_000_000..40_000_000 => Range::MediumFreq,
@@ -828,6 +853,7 @@ impl ClockOperator<'_> {
         Ok(())
     }
 
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub(super) fn configure_spll(&mut self) -> Result<(), ClockError> {
         // # Vocab
         //
@@ -1214,10 +1240,11 @@ impl ClockOperator<'_> {
             MainClockSource::SoscClkIn => (Scs::Sosc, "clk_in", self.clocks.clk_in.as_ref()),
             MainClockSource::SircFro12M => (Scs::Sirc, "fro_12m", self.clocks.fro_12m.as_ref()),
             MainClockSource::FircHfRoot => (Scs::Firc, "fro_hf_root", self.clocks.fro_hf_root.as_ref()),
-            #[cfg(feature = "_mcxa2xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
             MainClockSource::RoscFro16K => (Scs::Rosc, "fro16k", self.clocks.clk_16k_vdd_core.as_ref()),
             #[cfg(all(feature = "_mcxa5xx", not(feature = "rosc-32k-as-gpio")))]
             MainClockSource::RoscOsc32K => (Scs::Rosc, "osc32k", self.clocks.clk_32k_vdd_core.as_ref()),
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             MainClockSource::SPll1 => (Scs::Spll, "pll1_clk", self.clocks.pll1_clk.as_ref()),
         };
         let Some(main_clk_src) = clk else {
@@ -1242,11 +1269,12 @@ impl ClockOperator<'_> {
                 clock_limits::VDD_CORE_MID_DRIVE_WAIT_STATE_LIMITS,
                 clock_limits::VDD_CORE_MID_DRIVE_MAX_WAIT_STATES,
             ),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             VddLevel::NormalMode => (
                 clock_limits::VDD_CORE_NORMAL_DRIVE_WAIT_STATE_LIMITS,
                 clock_limits::VDD_CORE_NORMAL_DRIVE_MAX_WAIT_STATES,
             ),
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             VddLevel::OverDriveMode => (
                 clock_limits::VDD_CORE_OVER_DRIVE_WAIT_STATE_LIMITS,
                 clock_limits::VDD_CORE_OVER_DRIVE_MAX_WAIT_STATES,
@@ -1328,8 +1356,9 @@ impl ClockOperator<'_> {
                 // All other fields reset only with a system reset."
                 None
             }
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             VddLevel::NormalMode => Some((ActiveCfgCoreldoVddLvl::Normal, Vsm::Sram1v1)),
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             VddLevel::OverDriveMode => Some((ActiveCfgCoreldoVddLvl::Over, Vsm::Sram1v2)),
         };
 
@@ -1404,8 +1433,10 @@ impl ClockOperator<'_> {
             // a value for the 1.0v-1.2v transition we need. For now, the C SDK always uses 0x5B.
             #[cfg(feature = "_mcxa5xx")]
             (VddLevel::OverDriveMode, VddLevel::NormalMode) => (false, 0x005b),
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             (VddLevel::OverDriveMode, VddLevel::MidDriveMode) => (false, 0x005b),
-            #[cfg(feature = "_mcxa5xx")]
+            // MCXA1xx: MCXAP100M96FS6RM Table 156 gives 0x5B for LP 1.0 V -> ACTIVE 1.1 V.
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             (VddLevel::NormalMode, VddLevel::MidDriveMode) => (false, 0x005b),
 
             //
@@ -1413,16 +1444,18 @@ impl ClockOperator<'_> {
             //
             // For now, enforce that active is always >= voltage to low power. I don't know if this
             // is required, but there's probably also no reason to support it?
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             (VddLevel::MidDriveMode, VddLevel::NormalMode) => return BAD_ASCENDING,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             (VddLevel::MidDriveMode, VddLevel::OverDriveMode) => return BAD_ASCENDING,
             #[cfg(feature = "_mcxa5xx")]
             (VddLevel::NormalMode, VddLevel::OverDriveMode) => return BAD_ASCENDING,
 
             // Correct "matching" options
             (VddLevel::MidDriveMode, VddLevel::MidDriveMode) => (true, 0x0000),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             (VddLevel::NormalMode, VddLevel::NormalMode) => (true, 0x0000),
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             (VddLevel::OverDriveMode, VddLevel::OverDriveMode) => (true, 0x0000),
         };
         self.spc0.lpwkup_delay().write(|w| w.set_lpwkup_delay(lpwkup));
@@ -1465,8 +1498,9 @@ impl ClockOperator<'_> {
         };
         let lvl = match self.config.vdd_power.low_power_mode.level {
             VddLevel::MidDriveMode => LpCfgCoreldoVddLvl::Mid,
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             VddLevel::NormalMode => LpCfgCoreldoVddLvl::Normal,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             VddLevel::OverDriveMode => LpCfgCoreldoVddLvl::Over,
         };
         self.spc0.lp_cfg().modify(|w| w.set_coreldo_vdd_ds(ds));
@@ -1540,7 +1574,7 @@ impl ClockOperator<'_> {
             }
             CoreSleep::WfeGated => {
                 // Allow automatic gating of the core when in LIGHT sleep
-                self.cmc.ckctrl().modify(|w| w.set_ckmode(Ckmode::Ckmode0001));
+                self.cmc.ckctrl().modify(|w| w.set_ckmode(super::CKMODE_LIGHT_SLEEP));
 
                 // Debug is disabled when core sleeps
                 self.cmc.dbgctl().modify(|w| w.set_sod(true));
@@ -1556,7 +1590,7 @@ impl ClockOperator<'_> {
 
                 // For now, just enable light sleep. The executor will set deep sleep when
                 // appropriate
-                self.cmc.ckctrl().modify(|w| w.set_ckmode(Ckmode::Ckmode0001));
+                self.cmc.ckctrl().modify(|w| w.set_ckmode(super::CKMODE_LIGHT_SLEEP));
 
                 // Debug is disabled when core sleeps
                 self.cmc.dbgctl().modify(|w| w.set_sod(true));
