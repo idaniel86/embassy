@@ -106,6 +106,10 @@ fn main() {
         generate_cc_gates(),
         generate_gpio_pin_impls(),
     ];
+    // MCXN has no `mcxa/DMA` driver (its DMA0 driver name carries no channel count).
+    if !is_mcxn() {
+        generated.extend([generate_dma_requests_enum(), generate_dma_impls()]);
+    }
     if is_mcxa1() {
         generated.extend([generate_instance_calls(), generate_dac_pin_impls()]);
     }
@@ -119,7 +123,6 @@ fn main() {
     }
     if !is_mcxn() && !is_mcxa1() {
         generated.extend([
-            generate_dma_requests_enum(),
             generate_instance_calls(),
             generate_adc_pin_impls(),
             generate_cmp_pin_impls(),
@@ -133,7 +136,6 @@ fn main() {
             generate_flexspi_pin_impls(),
             generate_dac_pin_impls(),
             generate_flexcan_pin_impls(),
-            generate_dma_impls(),
         ]);
     }
 
@@ -195,7 +197,7 @@ fn generate_peripherals_call() -> TokenStream {
     for (dma_num, dma_peripheral) in METADATA
         .peripherals
         .iter()
-        .filter(|_| !is_mcxn() && !is_mcxa1())
+        .filter(|_| !is_mcxn())
         .filter_map(|p| prefix_num(p.name, "DMA").map(|dma_num| (dma_num, p)))
     {
         let channels_num = find_num(dma_peripheral.driver_name, "DMA").unwrap();

@@ -25,6 +25,9 @@ pub fn init(cfg: crate::config::Config) -> Peripherals {
     // NOTE: As early as possible, but MUST be AFTER clocks!
     crate::init_time_driver(cfg.time_interrupt_priority);
 
+    // Initialize DMA controller (clock, reset, configuration)
+    crate::dma::init();    
+
     // Enable interrupts
     unsafe {
         cortex_m::interrupt::enable();
