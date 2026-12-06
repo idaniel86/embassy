@@ -111,7 +111,11 @@ fn main() {
         generated.extend([generate_dma_requests_enum(), generate_dma_impls()]);
     }
     if is_mcxa1() {
-        generated.extend([generate_instance_calls(), generate_dac_pin_impls()]);
+        generated.extend([
+            generate_instance_calls(), 
+            generate_dac_pin_impls(),
+            generate_lpuart_pin_impls()
+        ]);
     }
     if is_mcxn() {
         // DEVICE_TYPE_NUM[15:12] identifies MCXN (1); [11:0] encodes the
@@ -722,6 +726,10 @@ fn generate_lpuart_pin_impls() -> TokenStream {
     for lpuart in METADATA.peripherals.iter().filter(|p| is_numbered(p.name, "LPUART")) {
         let lpuart_name = format_ident!("{}", lpuart.name);
         for signal in lpuart.signals {
+            // A1 metadata also lists `TRIG` (TRIG_IN pins, routed via INPUTMUX, not an LPUART pin function)
+            if !matches!(signal.name, "TXD" | "RXD" | "CTS_B" | "RTS_B") {
+                continue;
+            }
             let signal_name = format_ident!("{}", signal.name);
             for pin in signal.pins {
                 let pin_name = format_ident!("{}", pin.pin);

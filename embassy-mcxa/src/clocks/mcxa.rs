@@ -145,7 +145,7 @@ pub fn init(settings: ClocksConfig) -> Result<(), ClockError> {
         config: &settings,
         sirc_forced: false,
 
-        _mrcc0: pac::MRCC0,
+        mrcc0: pac::MRCC0,
         scg0: pac::SCG0,
         syscon: pac::SYSCON,
         vbat0: pac::VBAT0,

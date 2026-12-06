@@ -16,7 +16,6 @@
 use defmt_rtt as _;
 use embassy_executor::Spawner;
 use embassy_mcxa as hal;
-use embassy_mcxa::clocks::config::Div8;
 use embassy_mcxa::dma::{DmaChannel, TransferOptions};
 use panic_probe as _;
 use static_cell::ConstStaticCell;
@@ -37,7 +36,6 @@ async fn main(_spawner: Spawner) {
 
     let mut cfg = hal::config::Config::default();
     cfg.clock_cfg.sirc.fro_12m_enabled = true;
-    cfg.clock_cfg.sirc.fro_lf_div = Some(Div8::no_div());
     let p = hal::init(cfg);
 
     defmt::info!("DMA memory-to-memory example starting...");

@@ -37,7 +37,7 @@ pub(super) struct ClockOperator<'a> {
     pub(super) sirc_forced: bool,
 
     // We hold on to stolen peripherals
-    pub(super) _mrcc0: pac::mrcc::Mrcc,
+    pub(super) mrcc0: pac::mrcc::Mrcc,
     pub(super) scg0: pac::scg::Scg,
     pub(super) syscon: pac::syscon::Syscon,
     pub(super) vbat0: pac::vbat::Vbat,
@@ -267,6 +267,14 @@ impl ClockOperator<'_> {
                 while self.syscon.frohfdiv().read().unstab() {}
             }
 
+            // MCXA1xx: the divider is MRCC_FRO_HF_DIV_CLKDIV (DIV[3:0] = divisor - 1,
+            // UNSTAB), without HALT/RESET bits (MCXAP100M96FS6RM 14.5.2.75).
+            #[cfg(feature = "_mcxa1xx")]
+            {
+                self.mrcc0.mrcc_fro_hf_div_clkdiv().write(|w| w.set_div(d.into_bits()));
+                while self.mrcc0.mrcc_fro_hf_div_clkdiv().read().unstab() {}
+            }
+
             // Store off the clock info
             self.clocks.fro_hf_div = Some(Clock {
                 frequency: div_freq,
@@ -282,6 +290,7 @@ impl ClockOperator<'_> {
         let SircConfig {
             power,
             fro_12m_enabled,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             fro_lf_div,
         } = &self.config.sirc;
         let base_freq = 12_000_000;
@@ -336,6 +345,7 @@ impl ClockOperator<'_> {
         self.scg0.sirccsr().modify(|w| w.set_lk(true));
 
         // Do we enable the `fro_lf_div` output?
+        #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
         if let Some(d) = fro_lf_div.as_ref() {
             // We need `fro_lf` to be enabled
             if !*fro_12m_enabled {
@@ -345,28 +355,36 @@ impl ClockOperator<'_> {
                 });
             }
 
-            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
-            {
-                // Halt and reset the div; then set our desired div.
-                self.syscon.frolfdiv().write(|w| {
-                    w.set_halt(true);
-                    w.set_reset(true);
-                    w.set_div(d.into_bits());
-                });
-                // Then unhalt it, and reset it
-                self.syscon.frolfdiv().modify(|w| {
-                    w.set_halt(false);
-                    w.set_reset(false);
-                    w.set_div(d.into_bits());
-                });
+            // Halt and reset the div; then set our desired div.
+            self.syscon.frolfdiv().write(|w| {
+                w.set_halt(true);
+                w.set_reset(true);
+                w.set_div(d.into_bits());
+            });
+            // Then unhalt it, and reset it
+            self.syscon.frolfdiv().modify(|w| {
+                w.set_halt(false);
+                w.set_reset(false);
+                w.set_div(d.into_bits());
+            });
 
-                // Wait for clock to stabilize
-                while self.syscon.frolfdiv().read().unstab() {}
-            }
+            // Wait for clock to stabilize
+            while self.syscon.frolfdiv().read().unstab() {}
 
             // Store off the clock info
             self.clocks.fro_lf_div = Some(Clock {
                 frequency: base_freq / d.into_divisor(),
+                power: *power,
+            });
+        }
+
+        // MCXA1xx has no FRO_LF divider: the peripheral "fro_lf_div" mux input
+        // (MRCC *_CLKSEL MUX 000b, "FRO_12M") is FRO_12M itself, so it is
+        // available exactly when `fro_12m` is.
+        #[cfg(feature = "_mcxa1xx")]
+        if *fro_12m_enabled {
+            self.clocks.fro_lf_div = Some(Clock {
+                frequency: base_freq,
                 power: *power,
             });
         }

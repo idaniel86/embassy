@@ -6,6 +6,9 @@
 use nxp_pac::scg::FreqSel;
 
 use super::PoweredClock;
+/// MCXA1xx `fro_hf_div` divider (4-bit, 1..=16); re-exported so it sits next to [`Div8`].
+#[cfg(feature = "_mcxa1xx")]
+pub use super::periph_helpers::Div4;
 
 /// This type represents a divider in the range 1..=256.
 ///
@@ -469,7 +472,13 @@ pub struct FircConfig {
     /// Is the "clk_45m"/"clk_48m" gated clock enabled?
     pub clk_hf_fundamental_enabled: bool,
     /// Is the "fro_hf_div" clock enabled? Requires `fro_hf`!
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub fro_hf_div: Option<Div8>,
+    /// Is the "fro_hf_div" clock enabled? Requires `fro_hf`!
+    ///
+    /// MCXA1xx: divided by `MRCC_FRO_HF_DIV_CLKDIV`, a 4-bit divider (1..=16).
+    #[cfg(feature = "_mcxa1xx")]
+    pub fro_hf_div: Option<Div4>,
 }
 
 /// Selected FIRC frequency
@@ -543,6 +552,10 @@ pub struct SircConfig {
     // peripheral output, aka sirc_12mhz
     pub fro_12m_enabled: bool,
     /// Is the "fro_lf_div" clock enabled? Requires `fro_12m`!
+    ///
+    /// Not on MCXA1xx: it has no FRO_LF divider. There the peripheral
+    /// "fro_lf_div" mux input is FRO_12M itself, active whenever `fro_12m_enabled`.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub fro_lf_div: Option<Div8>,
 }
 
@@ -728,6 +741,7 @@ impl Default for ClocksConfig {
             sirc: SircConfig {
                 power: PoweredClock::AlwaysEnabled,
                 fro_12m_enabled: true,
+                #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
                 fro_lf_div: None,
             },
             fro16k: Some(Fro16KConfig {

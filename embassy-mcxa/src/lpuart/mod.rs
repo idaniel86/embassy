@@ -246,6 +246,7 @@ fn configure_control_settings(info: &'static Info, config: &Config) {
         w.set_ilt(config.rx_idle_type);
 
         // Swap TXD/RXD if configured
+        #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
         if config.swap_txd_rxd {
             w.set_swap(true);
         } else {
@@ -581,6 +582,7 @@ pub struct Config {
     /// RX IDLE configuration
     pub rx_idle_config: IdleConfig,
     /// Swap TXD and RXD pins
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub swap_txd_rxd: bool,
 }
 
@@ -598,6 +600,7 @@ impl Default for Config {
             tx_cts_config: false,
             rx_idle_type: false,
             rx_idle_config: IdleConfig::Idle1,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             swap_txd_rxd: false,
             power: PoweredClock::NormalEnabledDeepSleepDisabled,
             source: LpuartClockSel::FroLfDiv,
