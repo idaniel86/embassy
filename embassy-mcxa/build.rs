@@ -63,6 +63,23 @@ fn main() {
         cfgs.enable(driver_to_cfg_name(peripheral.driver_name));
     }
 
+
+    // Per-instance cfgs (e.g. `peri_lpi2c1`), for gating instances that only
+    // some chips of a family have. Declared for every instance on every chip.
+    fn instance_to_cfg_name(name: &str) -> String {
+        format!("peri_{}", name.to_lowercase())
+    }
+
+    // Declare all instances in nxp-pac (used or unused)
+    for name in nxp_pac::metadata::META_PERIPHERAL_NAMES {
+        cfgs.declare(instance_to_cfg_name(name));
+    }
+
+    // Enable all instances for this chip
+    for peripheral in METADATA.peripherals {
+        cfgs.enable(instance_to_cfg_name(peripheral.name));
+    }    
+
     if is_mcxn() {
         assert!(
             env::var_os("CARGO_FEATURE_EXECUTOR_PLATFORM").is_none(),
