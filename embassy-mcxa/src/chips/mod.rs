@@ -1,3 +1,6 @@
+#[cfg(feature = "_mcxa1xx")]
+pub mod mcxa1xx;
+
 #[cfg(feature = "_mcxa2xx")]
 pub mod mcxa2xx;
 
@@ -7,20 +10,25 @@ pub mod mcxa5xx;
 #[cfg(feature = "_mcxn")]
 pub mod mcxn;
 
+#[cfg(feature = "_mcxa1xx")]
+pub(crate) use mcxa1xx::clock_limits;
 #[cfg(feature = "_mcxa2xx")]
 pub(crate) use mcxa2xx::clock_limits;
 #[cfg(feature = "_mcxa5xx")]
 pub(crate) use mcxa5xx::clock_limits;
 
+// From Table 148 - Clock frequency table (mcxa1xx)
 // From Table 165 - Max Clock Frequencies (mcxa2xx)
 // From Table 375 - Max. Clock Frequency (mcxa5xx)
 #[allow(dead_code)]
 pub(crate) struct ClockLimits {
     pub(crate) fro_hf: u32,
     pub(crate) fro_hf_div: u32,
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub(crate) pll1_clk: u32,
     pub(crate) main_clk: u32,
     pub(crate) cpu_clk: u32,
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub(crate) pll1_clk_div: u32,
     // The following items are LISTED in Table 165, but are not necessary
     // to check at runtime either because they are physically fixed, the

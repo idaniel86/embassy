@@ -90,13 +90,25 @@ fn main() {
             "MCXN currently supports only the OSTIMER time driver"
         );
     }
+    if is_mcxa1() {
+        assert!(
+            env::var_os("CARGO_FEATURE_EXECUTOR_PLATFORM").is_none(),
+            "MCXA1XX currently requires embassy-executor/platform-cortex-m, not executor-platform"
+        );
+        assert!(
+            env::var_os("CARGO_FEATURE_TIME_DRIVER_LPTMR").is_none(),
+            "MCXA1XX currently supports only the OSTIMER time driver"
+        );
+    }    
 
     let mut generated = vec![
         generate_peripherals_call(),
         generate_interrupt_mod_call(),
         generate_cc_gates(),
-        generate_gpio_pin_impls(),
     ];
+    if !is_mcxa1() {
+        generated.push(generate_gpio_pin_impls());
+    }
     if is_mcxn() {
         // DEVICE_TYPE_NUM[15:12] identifies MCXN (1); [11:0] encodes the
         // three part-number digits. RM 17.4.1.130. This field identifies the
@@ -105,7 +117,7 @@ fn main() {
         let device_type = 0x1000u16 | u16::from_str_radix(digits, 16).expect("MCXN part digits");
         generated.push(quote! { pub(crate) const MCXN_DEVICE_TYPE: u16 = #device_type; });
     }
-    if !is_mcxn() {
+    if !is_mcxn() && !is_mcxa1() {
         generated.extend([
             generate_dma_requests_enum(),
             generate_instance_calls(),
@@ -133,6 +145,10 @@ fn main() {
 
 fn is_mcxn() -> bool {
     env::var_os("CARGO_FEATURE__MCXN").is_some()
+}
+
+fn is_mcxa1() -> bool {
+    env::var_os("CARGO_FEATURE__MCXA1XX").is_some()
 }
 
 fn generate_peripherals_call() -> TokenStream {
@@ -179,7 +195,7 @@ fn generate_peripherals_call() -> TokenStream {
     for (dma_num, dma_peripheral) in METADATA
         .peripherals
         .iter()
-        .filter(|_| !is_mcxn())
+        .filter(|_| !is_mcxn() && !is_mcxa1())
         .filter_map(|p| prefix_num(p.name, "DMA").map(|dma_num| (dma_num, p)))
     {
         let channels_num = find_num(dma_peripheral.driver_name, "DMA").unwrap();
@@ -193,7 +209,7 @@ fn generate_peripherals_call() -> TokenStream {
     for ctimer_num in METADATA
         .peripherals
         .iter()
-        .filter(|_| !is_mcxn())
+        .filter(|_| !is_mcxn() && !is_mcxa1())
         .filter_map(|p| prefix_num(p.name, "CTIMER"))
     {
         for num in 0..4 {
@@ -249,6 +265,9 @@ fn generate_cc_gates() -> TokenStream {
 
     for peripheral in METADATA.peripherals {
         if is_mcxn() && !matches!(peripheral.name, "GPIO0" | "GPIO1" | "PORT0" | "PORT1" | "OSTIMER0") {
+            continue;
+        }
+        if is_mcxa1() && !matches!(peripheral.name, "OSTIMER0") {
             continue;
         }
         let Some(gate) = peripheral.gate.as_ref() else {

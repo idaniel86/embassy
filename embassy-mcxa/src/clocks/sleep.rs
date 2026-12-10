@@ -96,7 +96,7 @@ unsafe fn recover_deep_sleep(cs: &CriticalSection) {
     // Re-raise the sleep level to WFE sleep in the off chance that the
     // user decides to call `wfe` on their own accord, and to avoid having
     // to re-set if we chill in WFE sleep mostly
-    cmc.ckctrl().modify(|w| w.set_ckmode(Ckmode::Ckmode0001));
+    cmc.ckctrl().modify(|w| w.set_ckmode(super::CKMODE_LIGHT_SLEEP));
 }
 
 /// Perform any actions necessary to re-initialize clocks after returning to active
@@ -144,6 +144,7 @@ unsafe fn restart_active_only_clocks(_cs: &CriticalSection) {
     }
 
     // Ensure SPLL is up and running
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     if let Some(spll) = clocks.pll1_clk.as_ref()
         && !matches!(spll.power, PoweredClock::AlwaysEnabled)
     {

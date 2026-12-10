@@ -7,6 +7,10 @@ use nxp_pac::scg::FreqSel;
 
 use super::PoweredClock;
 
+/// MCXA1xx `fro_hf_div` divider (4-bit, 1..=16).
+#[cfg(feature = "_mcxa1xx")]
+pub use super::periph_helpers::Div4;
+
 /// This type represents a divider in the range 1..=256.
 ///
 /// At a hardware level, this is an 8-bit register from 0..=255,
@@ -123,7 +127,7 @@ pub struct ClocksConfig {
     /// FIRC
     ///
     /// * On MCXA2xx: FRO180, 45/60/90/180M clock source
-    /// * On MCXA5xx: FRO192, 48/64/96/196M clock source
+    /// * On MCXA1xx, MCXA5xx: FRO192, 48/64/96/192M clock source
     pub firc: Option<FircConfig>,
     /// SIRC, FRO12M, clk_12m clock source
     pub sirc: SircConfig,
@@ -138,6 +142,7 @@ pub struct ClocksConfig {
     #[cfg(not(feature = "sosc-as-gpio"))]
     pub sosc: Option<SoscConfig>,
     /// SPLL
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub spll: Option<SpllConfig>,
 }
 
@@ -152,10 +157,11 @@ pub enum VddLevel {
     MidDriveMode,
 
     /// "Normal" voltage, 1.1v VDD Core
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
     NormalMode,
 
     /// Overdrive "OD" power, 1.2v VDD Core
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     OverDriveMode,
 }
 
@@ -291,12 +297,13 @@ pub enum MainClockSource {
     /// Clock derived from `fro_hf_root`, via the internal 45/60/90/180M clock source (45-180MHz)
     FircHfRoot,
     /// Clock derived from `clk_16k` (vdd core)
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
     RoscFro16K,
     /// Clock derived from `clk_32k` (vdd core)
     #[cfg(all(feature = "_mcxa5xx", not(feature = "rosc-32k-as-gpio")))]
     RoscOsc32K,
     /// Clock derived from `pll1_clk`, via the internal PLL
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     SPll1,
 }
 
@@ -465,7 +472,13 @@ pub struct FircConfig {
     /// Is the "clk_45m"/"clk_48m" gated clock enabled?
     pub clk_hf_fundamental_enabled: bool,
     /// Is the "fro_hf_div" clock enabled? Requires `fro_hf`!
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub fro_hf_div: Option<Div8>,
+    /// Is the "fro_hf_div" clock enabled? Requires `fro_hf`!
+    /// 
+    /// MCXA1xx: divided by `MRCC_FRO_HF_DIV_CLKDIV`, a 4-bit divider (1..=16).
+    #[cfg(feature = "_mcxa1xx")]
+    pub fro_hf_div: Option<Div4>,
 }
 
 /// Selected FIRC frequency
@@ -483,7 +496,7 @@ pub enum FircFreqSel {
 }
 
 /// Selected FIRC frequency
-#[cfg(feature = "_mcxa5xx")]
+#[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
 #[derive(Debug, PartialEq)]
 pub enum FircFreqSel {
     /// 48MHz Output
@@ -510,7 +523,7 @@ impl FircFreqSel {
         }
     }
 
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
     pub(crate) fn to_freq_and_sel(&self) -> (u32, FreqSel) {
         match self {
             FircFreqSel::Mhz48 => {
@@ -539,6 +552,10 @@ pub struct SircConfig {
     // peripheral output, aka sirc_12mhz
     pub fro_12m_enabled: bool,
     /// Is the "fro_lf_div" clock enabled? Requires `fro_12m`!
+    ///
+    /// Not on MCXA1xx: it has no FRO_LF divider. There the peripheral
+    /// "fro_lf_div" mux input is FRO_12M itself, active whenever `fro_12m_enabled`.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     pub fro_lf_div: Option<Div8>,
 }
 
@@ -681,7 +698,7 @@ impl Default for FircConfig {
         FircConfig {
             #[cfg(feature = "_mcxa2xx")]
             frequency: FircFreqSel::Mhz45,
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
             frequency: FircFreqSel::Mhz48,
             power: PoweredClock::NormalEnabledDeepSleepDisabled,
             fro_hf_enabled: true,
@@ -714,7 +731,7 @@ impl Default for ClocksConfig {
             firc: Some(FircConfig {
                 #[cfg(feature = "_mcxa2xx")]
                 frequency: FircFreqSel::Mhz45,
-                #[cfg(feature = "_mcxa5xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa5xx"))]
                 frequency: FircFreqSel::Mhz48,
                 power: PoweredClock::NormalEnabledDeepSleepDisabled,
                 fro_hf_enabled: true,
@@ -724,6 +741,7 @@ impl Default for ClocksConfig {
             sirc: SircConfig {
                 power: PoweredClock::AlwaysEnabled,
                 fro_12m_enabled: true,
+                #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
                 fro_lf_div: None,
             },
             fro16k: Some(Fro16KConfig {
@@ -736,6 +754,7 @@ impl Default for ClocksConfig {
             osc32k: None,
             #[cfg(not(feature = "sosc-as-gpio"))]
             sosc: None,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             spll: None,
         }
     }

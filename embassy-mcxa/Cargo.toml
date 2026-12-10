@@ -13,6 +13,18 @@ publish = false
 
 [package.metadata.embassy]
 build = [
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa132"]},
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa133"]},
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa142"]},
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa143"]},
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa152"]},
+    {target = "thumbv8m.main-none-eabi", features = ["defmt", "unstable-pac", "mcxa153"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa144"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa145"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa146"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa154"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa155"]},
+    {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa156"]},
     {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa175"]},
     {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa176"]},
     {target = "thumbv8m.main-none-eabihf", features = ["defmt", "unstable-pac", "mcxa185"]},
@@ -78,6 +90,18 @@ src_base_git = "https://github.com/embassy-rs/embassy/blob/$COMMIT/embassy-mcxa/
 
 features = ["defmt", "unstable-pac"]
 flavors = [
+    { name = "mcx-a132", target = "thumbv8m.main-none-eabi", features = ["mcxa132"] },
+    { name = "mcx-a133", target = "thumbv8m.main-none-eabi", features = ["mcxa133"] },
+    { name = "mcx-a142", target = "thumbv8m.main-none-eabi", features = ["mcxa142"] },
+    { name = "mcx-a143", target = "thumbv8m.main-none-eabi", features = ["mcxa143"] },
+    { name = "mcx-a152", target = "thumbv8m.main-none-eabi", features = ["mcxa152"] },
+    { name = "mcx-a153", target = "thumbv8m.main-none-eabi", features = ["mcxa153"] },
+    { name = "mcx-a144", target = "thumbv8m.main-none-eabihf", features = ["mcxa144"] },
+    { name = "mcx-a145", target = "thumbv8m.main-none-eabihf", features = ["mcxa145"] },
+    { name = "mcx-a146", target = "thumbv8m.main-none-eabihf", features = ["mcxa146"] },       
+    { name = "mcx-a154", target = "thumbv8m.main-none-eabihf", features = ["mcxa154"] },
+    { name = "mcx-a155", target = "thumbv8m.main-none-eabihf", features = ["mcxa155"] },
+    { name = "mcx-a156", target = "thumbv8m.main-none-eabihf", features = ["mcxa156"] },
     { name = "mcx-a175", target = "thumbv8m.main-none-eabihf", features = ["mcxa175"] },
     { name = "mcx-a176", target = "thumbv8m.main-none-eabihf", features = ["mcxa176"] },
     { name = "mcx-a185", target = "thumbv8m.main-none-eabihf", features = ["mcxa185"] },
@@ -146,13 +170,13 @@ embassy-time-queue-utils = { version = "0.3.2", path = "../embassy-time-queue-ut
 grounded = { version = "0.2.1", features = ["cas", "critical-section"] }
 maitake-sync = { version = "0.3.0", default-features = false, features = ["critical-section", "no-cache-pad"] }
 nb = "1.1.0"
-nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "0fe124039b5362f7ff5d8a8cbb1c13788cad22a4", features = ["rt"] }
+nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "ac7689481a75e58143de8867da6c3ac0f51968b6", features = ["rt"] }
 pastey = "0.2.3"
 
 rand-core-10 = { package = "rand_core", version = "0.10" }
 
 [build-dependencies]
-nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "0fe124039b5362f7ff5d8a8cbb1c13788cad22a4", default-features = false, features = ["metadata"] }
+nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "ac7689481a75e58143de8867da6c3ac0f51968b6", default-features = false, features = ["metadata"] }
 proc-macro2 = "1.0.106"
 quote = "1.0.45"
 convert_case = "0.12"
@@ -276,6 +300,18 @@ mcxn557 = ["_mcxn5xx", "nxp-pac/mcxn557"]
 mcxn946 = ["_mcxn9xx", "nxp-pac/mcxn946"]
 mcxn947 = ["_mcxn9xx", "nxp-pac/mcxn947"]
 
+mcxa132 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa132"]
+mcxa133 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa133"]
+mcxa142 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa142"]
+mcxa143 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa143"]
+mcxa152 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa152"]
+mcxa153 = ["_mcxa1xx", "_mcxa1xx_small", "nxp-pac/mcxa153"]
+mcxa144 = ["_mcxa1xx", "nxp-pac/mcxa144"]
+mcxa145 = ["_mcxa1xx", "nxp-pac/mcxa145"]
+mcxa146 = ["_mcxa1xx", "nxp-pac/mcxa146"]
+mcxa154 = ["_mcxa1xx", "nxp-pac/mcxa154"]
+mcxa155 = ["_mcxa1xx", "nxp-pac/mcxa155"]
+mcxa156 = ["_mcxa1xx", "nxp-pac/mcxa156"]
 mcxa175 = ["_mcxa2xx", "nxp-pac/mcxa175"]
 mcxa176 = ["_mcxa2xx", "nxp-pac/mcxa176"]
 mcxa185 = ["_mcxa2xx", "nxp-pac/mcxa185"]
@@ -301,6 +337,9 @@ mcxa577 = ["_mcxa5xx", "nxp-pac/mcxa577"]
 mcxa2xx = ["mcxa266"]
 mcxa5xx = ["mcxa577"]
 
+_mcxa1xx = []
+# MCXA13x/A142/A143/A152/A153 ("small" A1 group, `a1/small` PAC models).
+_mcxa1xx_small = []
 _mcxa2xx = []
 _mcxa5xx = []
 _mcxn = []

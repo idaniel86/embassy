@@ -15,10 +15,24 @@ use crate::pac::mrcc::EspiClkselMux;
 use crate::pac::mrcc::FlexspiClkselMux;
 #[cfg(feature = "_mcxa5xx")]
 use crate::pac::mrcc::WwdtClkselMux;
-use crate::pac::mrcc::{
-    AdcClkselMux, CtimerClkselMux, FlexcanClkselMux, LpuartClkselMux, OstimerClkselMux, RrClkselMux as DacClkselMux,
-    RrClkselMux as FclkClkselMux, RrClkselMux as Lpi2cClkselMux, RrClkselMux as LpspiClkselMux,
-};
+#[cfg(mcxa_adc)]
+use crate::pac::mrcc::AdcClkselMux;
+#[cfg(mcxa_dac)]
+use crate::pac::mrcc::RrClkselMux as DacClkselMux;
+#[cfg(mcxa_can)]
+use crate::pac::mrcc::FlexcanClkselMux;
+#[cfg(mcxa_ctimer)]
+use crate::pac::mrcc::CtimerClkselMux;
+#[cfg(mcxa_lpuart)]
+use crate::pac::mrcc::LpuartClkselMux;
+#[cfg(mcxa_lpi2c)]
+use crate::pac::mrcc::RrClkselMux as Lpi2cClkselMux;
+#[cfg(mcxa_lpspi)]
+use crate::pac::mrcc::RrClkselMux as LpspiClkselMux;
+#[cfg(mcxa_ostimer)]
+use crate::pac::mrcc::OstimerClkselMux;
+#[cfg(mcxa_i3c)]
+use crate::pac::mrcc::RrClkselMux as FclkClkselMux;
 
 #[must_use]
 pub struct PreEnableParts {
@@ -330,9 +344,10 @@ impl SPConfHelper for Clk1MConfig {
 #[derive(Debug, Copy, Clone)]
 pub enum CmpInstance {
     /// CMP0 uses the VSYS FRO16K output.
+    #[cfg(peri_cmp0)]
     Cmp0,
     /// CMP1 uses the VDD_CORE FRO16K output on A2 devices.
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(peri_cmp1)]
     Cmp1,
 }
 
@@ -349,8 +364,9 @@ impl SPConfHelper for CmpConfig {
         let freq = if self.filtered {
             let power = PoweredClock::NormalEnabledDeepSleepDisabled;
             match self.instance {
+                #[cfg(peri_cmp0)]
                 CmpInstance::Cmp0 => clocks.ensure_clk_16k_vsys_active(&power)?,
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(peri_cmp1)]
                 CmpInstance::Cmp1 => clocks.ensure_clk_16k_vdd_core_active(&power)?,
             }
         } else {
@@ -373,8 +389,11 @@ impl SPConfHelper for CmpConfig {
 //
 // FREQME
 //
+// Gated on the FREQME driver's cfg, like the driver module itself.
+//
 
 /// Internal clock routed to the FREQME reference input.
+#[cfg(mcxa_freqme)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
@@ -387,6 +406,7 @@ pub enum FreqmeClockSel {
     Clk16k,
 }
 
+#[cfg(mcxa_freqme)]
 impl FreqmeClockSel {
     fn frequency(self, clocks: &Clocks, power: &PoweredClock) -> Result<u32, ClockError> {
         let freq = match self {
@@ -413,6 +433,7 @@ impl FreqmeClockSel {
 }
 
 /// Signal whose frequency FREQME measures, independent of its reference input.
+#[cfg(mcxa_freqme)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[non_exhaustive]
@@ -428,6 +449,7 @@ pub enum FreqmeTargetClockSel {
     SlowClk,
 }
 
+#[cfg(mcxa_freqme)]
 impl FreqmeTargetClockSel {
     fn frequency(self, clocks: &Clocks, power: &PoweredClock) -> Result<u32, ClockError> {
         let freq = match self {
@@ -456,6 +478,7 @@ impl FreqmeTargetClockSel {
 }
 
 /// Clock and measurement-window configuration for FREQME.
+#[cfg(mcxa_freqme)]
 pub struct FreqmeConfig {
     /// Required power state of both inputs.
     pub power: PoweredClock,
@@ -467,6 +490,7 @@ pub struct FreqmeConfig {
     pub reference_scale: crate::freqme::ReferenceScale,
 }
 
+#[cfg(mcxa_freqme)]
 impl SPConfHelper for FreqmeConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         let reference = self.reference.frequency(clocks, &self.power)?;
@@ -531,9 +555,10 @@ pub enum WwdtClockSel {
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum WwdtInstance {
     /// Instance 0
+    #[cfg(peri_wwdt0)]
     Wwdt0,
     /// Instance 1
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_wwdt1)]
     Wwdt1,
 }
 
@@ -559,6 +584,7 @@ impl SPConfHelper for WwdtConfig {
         // resolved without touching a mux. WWDT1 has both (MCXA5xx RM Rev 1
         // 22.5.2.36, 22.5.2.37).
         let (freq, clkdiv) = match self.instance {
+            #[cfg(peri_wwdt0)]
             WwdtInstance::Wwdt0 => {
                 // WWDT0 has no CLKSEL, so `Clk1M` is the only selection it can
                 // honour. Reject anything else rather than silently ignoring
@@ -577,7 +603,7 @@ impl SPConfHelper for WwdtConfig {
 
                 (freq, mrcc0.mrcc_wwdt0_clkdiv())
             }
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_wwdt1)]
             WwdtInstance::Wwdt1 => {
                 let clksel = mrcc0.mrcc_wwdt1_clksel();
                 let clkdiv = mrcc0.mrcc_wwdt1_clkdiv();
@@ -626,8 +652,11 @@ impl SPConfHelper for WwdtConfig {
 //
 // Dac
 //
+// Gated on the DAC driver's cfg: not every family has a DAC (e.g. MCXA1xx).
+//
 
 /// Selectable clocks for the DAC peripheral
+#[cfg(mcxa_dac)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum DacClockSel {
@@ -640,24 +669,28 @@ pub enum DacClockSel {
     ClkIn,
     /// 1MHz clock sourced by a divided `fro_lf`/`clk_12m`
     Clk1M,
-    /// Internal PLL output, with configurable divisor
+    /// Internal PLL output, with configurable divisor. MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
     /// No clock/disabled
     None,
 }
 
 /// Which DAC instance a given configuration applies to
+#[cfg(mcxa_dac)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum DacInstance {
     /// Instance 0
+    #[cfg(peri_dac0)]
     Dac0,
     /// Instance 1
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_dac1)]
     Dac1,
 }
 
 /// Top level configuration for `Dac` instances.
+#[cfg(mcxa_dac)]
 pub struct DacConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -670,13 +703,15 @@ pub struct DacConfig {
     pub(crate) instance: DacInstance,
 }
 
+#[cfg(mcxa_dac)]
 impl SPConfHelper for DacConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         let mrcc0 = crate::pac::MRCC0;
 
         let (clksel, clkdiv) = match self.instance {
+            #[cfg(peri_dac0)]
             DacInstance::Dac0 => (mrcc0.mrcc_dac0_clksel(), mrcc0.mrcc_dac0_clkdiv()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_dac1)]
             DacInstance::Dac1 => (mrcc0.mrcc_dac1_clksel(), mrcc0.mrcc_dac1_clkdiv()),
         };
 
@@ -689,7 +724,7 @@ impl SPConfHelper for DacConfig {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = DacClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = DacClkselMux::I0ClkrootFunc0;
@@ -700,7 +735,7 @@ impl SPConfHelper for DacConfig {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = DacClkselMux::ClkrootFunc2;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = DacClkselMux::I2ClkrootFunc2;
@@ -712,7 +747,7 @@ impl SPConfHelper for DacConfig {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = DacClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = DacClkselMux::I3ClkrootFunc3;
@@ -723,13 +758,14 @@ impl SPConfHelper for DacConfig {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = DacClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = DacClkselMux::I5ClkrootFunc5;
 
                 (freq, mux)
             }
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             DacClockSel::Pll1ClkDiv => {
                 let freq = clocks.ensure_pll1_clk_div_active(&self.power)?;
 
@@ -763,6 +799,12 @@ impl SPConfHelper for DacConfig {
             PoweredClock::AlwaysEnabled => clocks.lp_power,
         };
 
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 24_000_000,
+            VddLevel::NormalMode => 48_000_000,
+        };
+
         #[cfg(feature = "_mcxa2xx")]
         let fmax: u32 = match power {
             VddLevel::MidDriveMode => 24_000_000,
@@ -791,8 +833,12 @@ impl SPConfHelper for DacConfig {
 //
 // Adc
 //
+// Gated on the ADC driver's cfg. The single shared `mrcc_adc_*` registers used
+// here exist on MCXA2xx/5xx only; MCXA1xx has separate `mrcc_adc0_*`/`mrcc_adc1_*`.
+//
 
 /// Selectable clocks for the ADC peripheral
+#[cfg(mcxa_adc)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum AdcClockSel {
@@ -808,13 +854,15 @@ pub enum AdcClockSel {
     // UsbPllClk,
     /// 1MHz clock sourced by a divided `fro_lf`/`clk_12m`
     Clk1M,
-    /// Internal PLL output, with configurable divisor
+    /// Internal PLL output, with configurable divisor. MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
     /// No clock/disabled
     None,
 }
 
 /// Top level configuration for the ADC peripheral
+#[cfg(mcxa_adc)]
 pub struct AdcConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -824,6 +872,7 @@ pub struct AdcConfig {
     pub div: Div4,
 }
 
+#[cfg(mcxa_adc)]
 impl SPConfHelper for AdcConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         let mrcc0 = crate::pac::MRCC0;
@@ -832,7 +881,7 @@ impl SPConfHelper for AdcConfig {
             AdcClockSel::FroLfDiv => {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = AdcClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = AdcClkselMux::I0ClkrootSircDiv;
@@ -841,7 +890,7 @@ impl SPConfHelper for AdcConfig {
             }
             AdcClockSel::FroHf => {
                 let freq = clocks.ensure_fro_hf_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = AdcClkselMux::ClkrootFunc1;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = AdcClkselMux::I1ClkrootFircGated;
@@ -851,7 +900,7 @@ impl SPConfHelper for AdcConfig {
             #[cfg(not(feature = "sosc-as-gpio"))]
             AdcClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = AdcClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = AdcClkselMux::I3ClkrootSosc;
@@ -866,13 +915,14 @@ impl SPConfHelper for AdcConfig {
             // }
             AdcClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = AdcClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = AdcClkselMux::I5Clkroot1m;
 
                 (freq, mux)
             }
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             AdcClockSel::Pll1ClkDiv => {
                 let freq = clocks.ensure_pll1_clk_div_active(&self.power)?;
                 #[cfg(feature = "_mcxa2xx")]
@@ -905,6 +955,12 @@ impl SPConfHelper for AdcConfig {
             PoweredClock::AlwaysEnabled => clocks.lp_power,
         };
 
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 24_000_000,
+            VddLevel::NormalMode => 64_000_000,
+        };
+
         #[cfg(feature = "_mcxa2xx")]
         let fmax: u32 = match power {
             VddLevel::MidDriveMode => 24_000_000,
@@ -935,6 +991,7 @@ impl SPConfHelper for AdcConfig {
 //
 
 /// Selectable functional clocks for LPTMR.
+#[cfg(mcxa_lptmr)]
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum LptmrClockSel {
@@ -949,11 +1006,13 @@ pub enum LptmrClockSel {
     ClkIn,
     /// 1 MHz clock through MRCC.
     Clk1M,
-    /// Divided PLL1 output through MRCC.
+    /// Divided PLL1 output through MRCC. MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
 }
 
 /// LPTMR clock configuration. LPTMR has no MRCC bus gate or reset line.
+#[cfg(mcxa_lptmr)]
 pub(crate) struct LptmrConfig {
     /// Required power state.
     pub power: PoweredClock,
@@ -965,6 +1024,7 @@ pub(crate) struct LptmrConfig {
     pub prescaler: crate::lptmr::Prescaler,
 }
 
+#[cfg(mcxa_lptmr)]
 impl SPConfHelper for LptmrConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         use crate::pac::mrcc::RrClkselMux as LptmrClkselMux;
@@ -984,6 +1044,7 @@ impl SPConfHelper for LptmrConfig {
             #[cfg(not(feature = "sosc-as-gpio"))]
             LptmrClockSel::ClkIn => clocks.ensure_clk_in_active(&self.power)?,
             LptmrClockSel::Clk1M => clocks.ensure_clk_1m_active(&self.power)?,
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             LptmrClockSel::Pll1ClkDiv => clocks.ensure_pll1_clk_div_active(&self.power)?,
         };
         let input = freq / self.div.into_divisor();
@@ -995,6 +1056,12 @@ impl SPConfHelper for LptmrConfig {
                 reason: "fractional-Hz counter clocks are not supported",
             });
         }
+        // Limits for MCXA1 are run mode dependent (21.3.2).
+        #[cfg(feature = "_mcxa1xx")]
+        let max_input: u64 = match clocks.active_power {
+            VddLevel::MidDriveMode => 12_000_000,
+            VddLevel::NormalMode => 24_000_000,
+        };
         // Use the stricter chip clocking tables (MCXA2 21.3.2, MCXA5
         // 28.3.2), not the generic LPTMR chapter's 25MHz limit. Both limits
         // are independent of run mode. Counter reads also require bus >=2x
@@ -1079,7 +1146,7 @@ impl SPConfHelper for OsTimerConfig {
         Ok(match self.source {
             OstimerClockSel::Clk16kVddCore => {
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = OstimerClkselMux::Clkroot16k;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = OstimerClkselMux::I0Clkroot16k;
@@ -1094,7 +1161,7 @@ impl SPConfHelper for OsTimerConfig {
             OstimerClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = OstimerClkselMux::Clkroot1m;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = OstimerClkselMux::I2Clkroot1m;
@@ -1121,6 +1188,7 @@ impl SPConfHelper for OsTimerConfig {
 
 /// Selectable clocks for `Lpspi` peripherals
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_lpspi)]
 pub enum LpspiClockSel {
     /// FRO12M/FRO_LF/SIRC clock source, passed through divider
     /// "fro_lf_div"
@@ -1134,7 +1202,8 @@ pub enum LpspiClockSel {
     /// clk_1m/FRO_LF divided by 12
     Clk1M,
     /// Output of PLL1, passed through clock divider,
-    /// "pll1_clk_div", maybe "pll1_lf_div"?
+    /// "pll1_clk_div", maybe "pll1_lf_div"? MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
     /// Disabled
     None,
@@ -1144,26 +1213,30 @@ pub enum LpspiClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_lpspi)]
 pub enum LpspiInstance {
     /// Instance 0
+    #[cfg(peri_lpspi0)]
     Lpspi0,
     /// Instance 1
+    #[cfg(peri_lpspi1)]
     Lpspi1,
     /// Instance 2
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_lpspi2)]
     Lpspi2,
     /// Instance 3
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_lpspi3)]
     Lpspi3,
     /// Instance 4
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_lpspi4)]
     Lpspi4,
     /// Instance 5
-    #[cfg(feature = "_mcxa5xx")]
+    #[cfg(peri_lpspi5)]
     Lpspi5,
 }
 
 /// Top level configuration for `Lpspi` instances.
+#[cfg(mcxa_lpspi)]
 pub struct LpspiConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -1176,21 +1249,24 @@ pub struct LpspiConfig {
     pub(crate) instance: LpspiInstance,
 }
 
+#[cfg(mcxa_lpspi)]
 impl SPConfHelper for LpspiConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         // check that source is suitable
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_lpspi0)]
             LpspiInstance::Lpspi0 => (mrcc0.mrcc_lpspi0_clkdiv(), mrcc0.mrcc_lpspi0_clksel()),
+            #[cfg(peri_lpspi1)]
             LpspiInstance::Lpspi1 => (mrcc0.mrcc_lpspi1_clkdiv(), mrcc0.mrcc_lpspi1_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_lpspi2)]
             LpspiInstance::Lpspi2 => (mrcc0.mrcc_lpspi2_clkdiv(), mrcc0.mrcc_lpspi2_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_lpspi3)]
             LpspiInstance::Lpspi3 => (mrcc0.mrcc_lpspi3_clkdiv(), mrcc0.mrcc_lpspi3_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_lpspi4)]
             LpspiInstance::Lpspi4 => (mrcc0.mrcc_lpspi4_clkdiv(), mrcc0.mrcc_lpspi4_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_lpspi5)]
             LpspiInstance::Lpspi5 => (mrcc0.mrcc_lpspi5_clkdiv(), mrcc0.mrcc_lpspi5_clksel()),
         };
 
@@ -1199,7 +1275,7 @@ impl SPConfHelper for LpspiConfig {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpspiClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpspiClkselMux::I0ClkrootFunc0;
@@ -1210,7 +1286,7 @@ impl SPConfHelper for LpspiConfig {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpspiClkselMux::ClkrootFunc2;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpspiClkselMux::I2ClkrootFunc2;
@@ -1222,7 +1298,7 @@ impl SPConfHelper for LpspiConfig {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpspiClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpspiClkselMux::I3ClkrootFunc3;
@@ -1233,13 +1309,14 @@ impl SPConfHelper for LpspiConfig {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpspiClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpspiClkselMux::I5ClkrootFunc5;
 
                 (freq, mux)
             }
+             #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             LpspiClockSel::Pll1ClkDiv => {
                 let freq = clocks.ensure_pll1_clk_div_active(&self.power)?;
 
@@ -1268,6 +1345,12 @@ impl SPConfHelper for LpspiConfig {
         let power = match self.power {
             PoweredClock::NormalEnabledDeepSleepDisabled => clocks.active_power,
             PoweredClock::AlwaysEnabled => clocks.lp_power,
+        };
+
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 48_000_000,
+            VddLevel::NormalMode => 96_000_000,
         };
 
         #[cfg(feature = "_mcxa2xx")]
@@ -1386,6 +1469,7 @@ impl SPConfHelper for FlexspiConfig {
 
 /// Selectable clocks for `I3c` peripherals
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_i3c)]
 pub enum I3cClockSel {
     /// FRO12M/FRO_LF/SIRC clock source, passed through divider
     /// "fro_lf_div"
@@ -1398,7 +1482,7 @@ pub enum I3cClockSel {
     ClkIn,
     /// clk_1m/FRO_LF divided by 12
     Clk1M,
-    /// Internal PLL output, with configurable divisor
+    /// Internal PLL output, with configurable divisor. MCXA1xx has no PLL.
     #[cfg(feature = "_mcxa5xx")]
     Pll1ClkDiv,
     /// Disabled
@@ -1409,21 +1493,24 @@ pub enum I3cClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_i3c)]
 pub enum I3cInstance {
     /// Instance 0
+    #[cfg(peri_i3c0)]
     I3c0,
-    #[cfg(feature = "_mcxa5xx")]
     /// Instance 1
+    #[cfg(peri_i3c1)]
     I3c1,
-    #[cfg(feature = "_mcxa5xx")]
     /// Instance 2
+    #[cfg(peri_i3c2)]
     I3c2,
-    #[cfg(feature = "_mcxa5xx")]
     /// Instance 3
+    #[cfg(peri_i3c3)]
     I3c3,
 }
 
 /// Top level configuration for `I3c` instances.
+#[cfg(mcxa_i3c)]
 pub struct I3cConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -1436,10 +1523,11 @@ pub struct I3cConfig {
     pub(crate) instance: I3cInstance,
 }
 
+#[cfg(mcxa_i3c)]
 impl SPConfHelper for I3cConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
-        // Peripheral clock max functional clock limits: MCXA2xx 21.3.2, MCXA5xx 28.3.2
-        #[cfg(feature = "_mcxa2xx")]
+        // Peripheral clock max functional clock limits: MCXA1xx 21.3.2, MCXA2xx 21.3.2, MCXA5xx 28.3.2
+        #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
         // Always 25MHz maximum frequency.
         const I3C_FCLK_MAX: u32 = 25_000_000;
 
@@ -1451,19 +1539,20 @@ impl SPConfHelper for I3cConfig {
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_i3c0)]
             I3cInstance::I3c0 => (mrcc0.mrcc_i3c0_fclk_clkdiv(), mrcc0.mrcc_i3c0_fclk_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_i3c1)]
             I3cInstance::I3c1 => (mrcc0.mrcc_i3c1_fclk_clkdiv(), mrcc0.mrcc_i3c1_fclk_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_i3c2)]
             I3cInstance::I3c2 => (mrcc0.mrcc_i3c2_fclk_clkdiv(), mrcc0.mrcc_i3c2_fclk_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_i3c3)]
             I3cInstance::I3c3 => (mrcc0.mrcc_i3c3_fclk_clkdiv(), mrcc0.mrcc_i3c3_fclk_clksel()),
         };
 
         let (freq, variant) = match self.source {
             I3cClockSel::FroLfDiv => {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FclkClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FclkClkselMux::I0ClkrootFunc0;
@@ -1472,7 +1561,7 @@ impl SPConfHelper for I3cConfig {
             }
             I3cClockSel::FroHfDiv => {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FclkClkselMux::ClkrootFunc2;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FclkClkselMux::I2ClkrootFunc2;
@@ -1482,7 +1571,7 @@ impl SPConfHelper for I3cConfig {
             #[cfg(not(feature = "sosc-as-gpio"))]
             I3cClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FclkClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FclkClkselMux::I3ClkrootFunc3;
@@ -1491,7 +1580,7 @@ impl SPConfHelper for I3cConfig {
             }
             I3cClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FclkClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FclkClkselMux::I5ClkrootFunc5;
@@ -1537,6 +1626,7 @@ impl SPConfHelper for I3cConfig {
 
 /// Selectable clocks for `Lpi2c` peripherals
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_lpi2c)]
 pub enum Lpi2cClockSel {
     /// FRO12M/FRO_LF/SIRC clock source, passed through divider
     /// "fro_lf_div"
@@ -1545,13 +1635,13 @@ pub enum Lpi2cClockSel {
     /// "fro_hf_div"
     FroHfDiv,
     /// SOSC/XTAL/EXTAL clock source
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
     #[cfg(not(feature = "sosc-as-gpio"))]
     ClkIn,
     /// clk_1m/FRO_LF divided by 12
     Clk1M,
     /// Output of PLL1, passed through clock divider,
-    /// "pll1_clk_div", maybe "pll1_lf_div"?
+    /// "pll1_clk_div", maybe "pll1_lf_div"? MCXA1xx has no PLL.
     #[cfg(feature = "_mcxa2xx")]
     Pll1ClkDiv,
     /// Disabled
@@ -1562,21 +1652,27 @@ pub enum Lpi2cClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_lpi2c)]
 pub enum Lpi2cInstance {
     /// Instance 0
+    #[cfg(peri_lpi2c0)]
     Lpi2c0,
     /// Instance 1
+    #[cfg(peri_lpi2c1)]
     Lpi2c1,
     /// Instance 2
+    #[cfg(peri_lpi2c2)]
     Lpi2c2,
     /// Instance 3
+    #[cfg(peri_lpi2c3)]
     Lpi2c3,
-    #[cfg(feature = "_mcxa5xx")]
     /// Instance 4
+    #[cfg(peri_lpi2c4)]
     Lpi2c4,
 }
 
 /// Top level configuration for `Lpi2c` instances.
+#[cfg(mcxa_lpi2c)]
 pub struct Lpi2cConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -1589,24 +1685,29 @@ pub struct Lpi2cConfig {
     pub(crate) instance: Lpi2cInstance,
 }
 
+#[cfg(mcxa_lpi2c)]
 impl SPConfHelper for Lpi2cConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         // check that source is suitable
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_lpi2c0)]
             Lpi2cInstance::Lpi2c0 => (mrcc0.mrcc_lpi2c0_clkdiv(), mrcc0.mrcc_lpi2c0_clksel()),
+            #[cfg(peri_lpi2c1)]
             Lpi2cInstance::Lpi2c1 => (mrcc0.mrcc_lpi2c1_clkdiv(), mrcc0.mrcc_lpi2c1_clksel()),
+            #[cfg(peri_lpi2c2)]
             Lpi2cInstance::Lpi2c2 => (mrcc0.mrcc_lpi2c2_clkdiv(), mrcc0.mrcc_lpi2c2_clksel()),
+            #[cfg(peri_lpi2c3)]
             Lpi2cInstance::Lpi2c3 => (mrcc0.mrcc_lpi2c3_clkdiv(), mrcc0.mrcc_lpi2c3_clksel()),
-            #[cfg(feature = "_mcxa5xx")]
+            #[cfg(peri_lpi2c4)]
             Lpi2cInstance::Lpi2c4 => (mrcc0.mrcc_lpi2c4_clkdiv(), mrcc0.mrcc_lpi2c4_clksel()),
         };
 
         let (freq, variant) = match self.source {
             Lpi2cClockSel::FroLfDiv => {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = Lpi2cClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = Lpi2cClkselMux::I0ClkrootFunc0;
@@ -1615,14 +1716,14 @@ impl SPConfHelper for Lpi2cConfig {
             }
             Lpi2cClockSel::FroHfDiv => {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = Lpi2cClkselMux::ClkrootFunc2;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = Lpi2cClkselMux::I2ClkrootFunc2;
 
                 (freq, mux)
             }
-            #[cfg(feature = "_mcxa2xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
             #[cfg(not(feature = "sosc-as-gpio"))]
             Lpi2cClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
@@ -1630,7 +1731,7 @@ impl SPConfHelper for Lpi2cConfig {
             }
             Lpi2cClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = Lpi2cClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = Lpi2cClkselMux::I5ClkrootFunc5;
@@ -1657,6 +1758,12 @@ impl SPConfHelper for Lpi2cConfig {
         let power = match self.power {
             PoweredClock::NormalEnabledDeepSleepDisabled => clocks.active_power,
             PoweredClock::AlwaysEnabled => clocks.lp_power,
+        };
+
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 24_000_000,
+            VddLevel::NormalMode => 48_000_000,
         };
 
         #[cfg(feature = "_mcxa2xx")]
@@ -1690,6 +1797,7 @@ impl SPConfHelper for Lpi2cConfig {
 
 /// Selectable clocks for Lpuart peripherals
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_lpuart)]
 pub enum LpuartClockSel {
     /// FRO12M/FRO_LF/SIRC clock source, passed through divider
     /// "fro_lf_div"
@@ -1701,12 +1809,13 @@ pub enum LpuartClockSel {
     #[cfg(not(feature = "sosc-as-gpio"))]
     ClkIn,
     /// FRO16K/clk_16k source
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
     Clk16K,
     /// clk_1m/FRO_LF divided by 12
     Clk1M,
     /// Output of PLL1, passed through clock divider,
-    /// "pll1_clk_div", maybe "pll1_lf_div"?
+    /// "pll1_clk_div", maybe "pll1_lf_div"? MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
     /// Disabled
     None,
@@ -1716,22 +1825,30 @@ pub enum LpuartClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_lpuart)]
 pub enum LpuartInstance {
     /// Instance 0
+    #[cfg(peri_lpuart0)]
     Lpuart0,
     /// Instance 1
+    #[cfg(peri_lpuart1)]
     Lpuart1,
     /// Instance 2
+    #[cfg(peri_lpuart2)]
     Lpuart2,
     /// Instance 3
+    #[cfg(peri_lpuart3)]
     Lpuart3,
     /// Instance 4
+    #[cfg(peri_lpuart4)]
     Lpuart4,
     /// Instance 5
+    #[cfg(peri_lpuart5)]
     Lpuart5,
 }
 
 /// Top level configuration for `Lpuart` instances.
+#[cfg(mcxa_lpuart)]
 pub struct LpuartConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -1744,17 +1861,24 @@ pub struct LpuartConfig {
     pub(crate) instance: LpuartInstance,
 }
 
+#[cfg(mcxa_lpuart)]
 impl SPConfHelper for LpuartConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         // check that source is suitable
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_lpuart0)]
             LpuartInstance::Lpuart0 => (mrcc0.mrcc_lpuart0_clkdiv(), mrcc0.mrcc_lpuart0_clksel()),
+            #[cfg(peri_lpuart1)]
             LpuartInstance::Lpuart1 => (mrcc0.mrcc_lpuart1_clkdiv(), mrcc0.mrcc_lpuart1_clksel()),
+            #[cfg(peri_lpuart2)]
             LpuartInstance::Lpuart2 => (mrcc0.mrcc_lpuart2_clkdiv(), mrcc0.mrcc_lpuart2_clksel()),
+            #[cfg(peri_lpuart3)]
             LpuartInstance::Lpuart3 => (mrcc0.mrcc_lpuart3_clkdiv(), mrcc0.mrcc_lpuart3_clksel()),
+            #[cfg(peri_lpuart4)]
             LpuartInstance::Lpuart4 => (mrcc0.mrcc_lpuart4_clkdiv(), mrcc0.mrcc_lpuart4_clksel()),
+            #[cfg(peri_lpuart5)]
             LpuartInstance::Lpuart5 => (mrcc0.mrcc_lpuart5_clkdiv(), mrcc0.mrcc_lpuart5_clksel()),
         };
 
@@ -1762,7 +1886,7 @@ impl SPConfHelper for LpuartConfig {
             LpuartClockSel::FroLfDiv => {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpuartClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpuartClkselMux::I0ClkrootSircDiv;
@@ -1772,7 +1896,7 @@ impl SPConfHelper for LpuartConfig {
             LpuartClockSel::FroHfDiv => {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpuartClkselMux::ClkrootFunc2;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpuartClkselMux::I2ClkrootFircDiv;
@@ -1783,19 +1907,19 @@ impl SPConfHelper for LpuartConfig {
             LpuartClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpuartClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpuartClkselMux::I3ClkrootSosc;
 
                 (freq, mux)
             }
-            #[cfg(feature = "_mcxa2xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
             LpuartClockSel::Clk16K => {
                 let freq = clocks.ensure_clk_16k_vdd_core_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpuartClkselMux::ClkrootFunc4;
                 // #[cfg(feature = "_mcxa5xx")]
                 // let mux = LpuartClkselMux::I4_CLKROOT_LPOSC;
@@ -1805,13 +1929,14 @@ impl SPConfHelper for LpuartConfig {
             LpuartClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = LpuartClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = LpuartClkselMux::I5Clkroot1m;
 
                 (freq, mux)
             }
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             LpuartClockSel::Pll1ClkDiv => {
                 let freq = clocks.ensure_pll1_clk_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
@@ -1839,6 +1964,11 @@ impl SPConfHelper for LpuartConfig {
         let power = match self.power {
             PoweredClock::NormalEnabledDeepSleepDisabled => clocks.active_power,
             PoweredClock::AlwaysEnabled => clocks.lp_power,
+        };
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 48_000_000,
+            VddLevel::NormalMode => 96_000_000,
         };
         #[cfg(feature = "_mcxa2xx")]
         let fmax: u32 = match power {
@@ -1871,6 +2001,7 @@ impl SPConfHelper for LpuartConfig {
 
 /// Selectable clocks for `CTimer` peripherals
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_ctimer)]
 pub enum CTimerClockSel {
     /// FRO12M/FRO_LF/SIRC clock source, passed through divider
     /// "fro_lf_div"
@@ -1882,11 +2013,12 @@ pub enum CTimerClockSel {
     #[cfg(not(feature = "sosc-as-gpio"))]
     ClkIn,
     /// FRO16K/clk_16k source
-    #[cfg(feature = "_mcxa2xx")]
+    #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
     Clk16K,
     /// clk_1m/FRO_LF divided by 12
     Clk1M,
-    /// Internal PLL output, with configurable divisor
+    /// Internal PLL output, with configurable divisor. MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1ClkDiv,
     /// Disabled
     None,
@@ -1896,20 +2028,27 @@ pub enum CTimerClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_ctimer)]
 pub enum CTimerInstance {
     /// Instance 0
+    #[cfg(peri_ctimer0)]
     CTimer0,
     /// Instance 1
+    #[cfg(peri_ctimer1)]
     CTimer1,
     /// Instance 2
+    #[cfg(peri_ctimer2)]
     CTimer2,
     /// Instance 3
+    #[cfg(peri_ctimer3)]
     CTimer3,
     /// Instance 4
+    #[cfg(peri_ctimer4)]
     CTimer4,
 }
 
 /// Top level configuration for `CTimer` instances.
+#[cfg(mcxa_ctimer)]
 pub struct CTimerConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -1922,16 +2061,22 @@ pub struct CTimerConfig {
     pub(crate) instance: CTimerInstance,
 }
 
+#[cfg(mcxa_ctimer)]
 impl SPConfHelper for CTimerConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         // check that source is suitable
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_ctimer0)]
             CTimerInstance::CTimer0 => (mrcc0.mrcc_ctimer0_clkdiv(), mrcc0.mrcc_ctimer0_clksel()),
+            #[cfg(peri_ctimer1)]
             CTimerInstance::CTimer1 => (mrcc0.mrcc_ctimer1_clkdiv(), mrcc0.mrcc_ctimer1_clksel()),
+            #[cfg(peri_ctimer2)]
             CTimerInstance::CTimer2 => (mrcc0.mrcc_ctimer2_clkdiv(), mrcc0.mrcc_ctimer2_clksel()),
+            #[cfg(peri_ctimer3)]
             CTimerInstance::CTimer3 => (mrcc0.mrcc_ctimer3_clkdiv(), mrcc0.mrcc_ctimer3_clksel()),
+            #[cfg(peri_ctimer4)]
             CTimerInstance::CTimer4 => (mrcc0.mrcc_ctimer4_clkdiv(), mrcc0.mrcc_ctimer4_clksel()),
         };
 
@@ -1939,7 +2084,7 @@ impl SPConfHelper for CTimerConfig {
             CTimerClockSel::FroLfDiv => {
                 let freq = clocks.ensure_fro_lf_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = CtimerClkselMux::ClkrootFunc0;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = CtimerClkselMux::I0ClkrootSircDiv;
@@ -1949,7 +2094,7 @@ impl SPConfHelper for CTimerConfig {
             CTimerClockSel::FroHfDiv => {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = CtimerClkselMux::ClkrootFunc1;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = CtimerClkselMux::I1ClkrootFircGated;
@@ -1960,19 +2105,19 @@ impl SPConfHelper for CTimerConfig {
             CTimerClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = CtimerClkselMux::ClkrootFunc3;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = CtimerClkselMux::I3ClkrootSosc;
 
                 (freq, mux)
             }
-            #[cfg(feature = "_mcxa2xx")]
+            #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
             CTimerClockSel::Clk16K => {
                 let freq = clocks.ensure_clk_16k_vdd_core_active(&self.power)?;
 
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = CtimerClkselMux::ClkrootFunc4;
                 // TODO: MCXA5xx uses "LPOSC", which can either be clk_16k or clk_32k.
                 // We do not support this yet.
@@ -1984,13 +2129,14 @@ impl SPConfHelper for CTimerConfig {
             CTimerClockSel::Clk1M => {
                 let freq = clocks.ensure_clk_1m_active(&self.power)?;
                 // TODO: fix PAC names for consistency
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = CtimerClkselMux::ClkrootFunc5;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = CtimerClkselMux::I5Clkroot1m;
 
                 (freq, mux)
             }
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             CTimerClockSel::Pll1ClkDiv => {
                 let freq = clocks.ensure_pll1_clk_div_active(&self.power)?;
                 // TODO: fix PAC names for consistency
@@ -2018,6 +2164,11 @@ impl SPConfHelper for CTimerConfig {
         let power = match self.power {
             PoweredClock::NormalEnabledDeepSleepDisabled => clocks.active_power,
             PoweredClock::AlwaysEnabled => clocks.lp_power,
+        };
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 96_000_000,
+            VddLevel::NormalMode => 192_000_000,
         };
         #[cfg(feature = "_mcxa2xx")]
         let fmax: u32 = match power {
@@ -2047,18 +2198,24 @@ impl SPConfHelper for CTimerConfig {
 //
 // FlexCAN
 //
+// Gated on the FlexCAN driver's cfg: the small MCXA1xx parts have no FlexCAN.
+//
 
 /// Selectable clocks for `FlexCAN` peripherals.
 #[derive(Debug, Clone, Copy)]
+#[cfg(mcxa_can)]
 pub enum CanClockSel {
     /// Gated FRO180M/FRO192M/FRO_HF/FIRC clock source ("fro_hf").
+    /// Not a FlexCAN clock source on MCXA1xx.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     FroHf,
     /// FRO_HF passed through its divider ("fro_hf_div").
     FroHfDiv,
     /// SOSC/XTAL/EXTAL external clock source.
     #[cfg(not(feature = "sosc-as-gpio"))]
     ClkIn,
-    /// PLL1 clock output ("pll1_clk").
+    /// PLL1 clock output ("pll1_clk"). MCXA1xx has no PLL.
+    #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
     Pll1Clk,
 
     // NOTE: mcxa5xx also exposes a USB_PLL_CLK source, but there is no
@@ -2071,14 +2228,18 @@ pub enum CanClockSel {
 ///
 /// Should not be directly selectable by end-users.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[cfg(mcxa_can)]
 pub enum CanInstance {
     /// Instance 0
+    #[cfg(peri_can0)]
     Can0,
     /// Instance 1
+    #[cfg(peri_can1)]
     Can1,
 }
 
 /// Top level configuration for `FlexCAN` instances.
+#[cfg(mcxa_can)]
 pub struct CanConfig {
     /// Power state required for this peripheral
     pub power: PoweredClock,
@@ -2091,16 +2252,20 @@ pub struct CanConfig {
     pub(crate) instance: CanInstance,
 }
 
+#[cfg(mcxa_can)]
 impl SPConfHelper for CanConfig {
     fn pre_enable_config(&self, clocks: &Clocks) -> Result<PreEnableParts, ClockError> {
         let mrcc0 = crate::pac::MRCC0;
 
         let (clkdiv, clksel) = match self.instance {
+            #[cfg(peri_can0)]
             CanInstance::Can0 => (mrcc0.mrcc_flexcan0_clkdiv(), mrcc0.mrcc_flexcan0_clksel()),
+            #[cfg(peri_can1)]
             CanInstance::Can1 => (mrcc0.mrcc_flexcan1_clkdiv(), mrcc0.mrcc_flexcan1_clksel()),
         };
 
         let (freq, variant) = match self.source {
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             CanClockSel::FroHf => {
                 let freq = clocks.ensure_fro_hf_active(&self.power)?;
                 #[cfg(feature = "_mcxa2xx")]
@@ -2112,7 +2277,7 @@ impl SPConfHelper for CanConfig {
             }
             CanClockSel::FroHfDiv => {
                 let freq = clocks.ensure_fro_hf_div_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FlexcanClkselMux::ClkrootFircDiv;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FlexcanClkselMux::I2ClkrootFircDiv;
@@ -2122,13 +2287,14 @@ impl SPConfHelper for CanConfig {
             #[cfg(not(feature = "sosc-as-gpio"))]
             CanClockSel::ClkIn => {
                 let freq = clocks.ensure_clk_in_active(&self.power)?;
-                #[cfg(feature = "_mcxa2xx")]
+                #[cfg(any(feature = "_mcxa1xx", feature = "_mcxa2xx"))]
                 let mux = FlexcanClkselMux::ClkrootSosc;
                 #[cfg(feature = "_mcxa5xx")]
                 let mux = FlexcanClkselMux::I3ClkrootSosc;
 
                 (freq, mux)
             }
+            #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
             CanClockSel::Pll1Clk => {
                 let freq = clocks.ensure_pll1_clk_active(&self.power)?;
                 #[cfg(feature = "_mcxa2xx")]
@@ -2155,6 +2321,13 @@ impl SPConfHelper for CanConfig {
         let power = match self.power {
             PoweredClock::NormalEnabledDeepSleepDisabled => clocks.active_power,
             PoweredClock::AlwaysEnabled => clocks.lp_power,
+        };
+
+        // MCXAP100M96FS6RM 21.3.2: FlexCAN 48 MHz (MD) / 96 MHz (SD).
+        #[cfg(feature = "_mcxa1xx")]
+        let fmax: u32 = match power {
+            VddLevel::MidDriveMode => 48_000_000,
+            VddLevel::NormalMode => 96_000_000,
         };
 
         #[cfg(feature = "_mcxa2xx")]
