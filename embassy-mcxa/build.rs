@@ -116,7 +116,11 @@ fn main() {
         generated.push(quote! { pub(crate) const MCXN_DEVICE_TYPE: u16 = #device_type; });
     }
     if is_mcxa1() {
-        generated.extend([generate_instance_calls()]);
+        generated.extend([
+            generate_instance_calls(),
+            generate_dma_requests_enum(),
+            generate_dma_impls()
+        ]);
     }
     if !is_mcxn() && !is_mcxa1() {
         generated.extend([
@@ -196,7 +200,7 @@ fn generate_peripherals_call() -> TokenStream {
     for (dma_num, dma_peripheral) in METADATA
         .peripherals
         .iter()
-        .filter(|_| !is_mcxn() && !is_mcxa1())
+        .filter(|_| !is_mcxn())
         .filter_map(|p| prefix_num(p.name, "DMA").map(|dma_num| (dma_num, p)))
     {
         let channels_num = find_num(dma_peripheral.driver_name, "DMA").unwrap();
