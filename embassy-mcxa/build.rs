@@ -119,7 +119,8 @@ fn main() {
         generated.extend([
             generate_instance_calls(),
             generate_dma_requests_enum(),
-            generate_dma_impls()
+            generate_dma_impls(),
+            generate_lpuart_pin_impls()
         ]);
     }
     if !is_mcxn() && !is_mcxa1() {

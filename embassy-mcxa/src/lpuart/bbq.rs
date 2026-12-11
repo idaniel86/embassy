@@ -313,7 +313,10 @@ impl From<BbqConfig> for super::Config {
         // Manually set
         cfg.tx_fifo_watermark = 0;
         cfg.rx_fifo_watermark = 0;
-        cfg.swap_txd_rxd = false;
+        #[cfg(any(feature = "_mcxa2xx", feature = "_mcxa5xx"))]
+        {
+            cfg.swap_txd_rxd = false;
+        }
 
         cfg
     }
