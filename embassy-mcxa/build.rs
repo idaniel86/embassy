@@ -105,10 +105,8 @@ fn main() {
         generate_peripherals_call(),
         generate_interrupt_mod_call(),
         generate_cc_gates(),
+        generate_gpio_pin_impls()
     ];
-    if !is_mcxa1() {
-        generated.push(generate_gpio_pin_impls());
-    }
     if is_mcxn() {
         // DEVICE_TYPE_NUM[15:12] identifies MCXN (1); [11:0] encodes the
         // three part-number digits. RM 17.4.1.130. This field identifies the
@@ -116,6 +114,9 @@ fn main() {
         let digits = METADATA.name.strip_prefix("MCXN").expect("MCXN PAC metadata name");
         let device_type = 0x1000u16 | u16::from_str_radix(digits, 16).expect("MCXN part digits");
         generated.push(quote! { pub(crate) const MCXN_DEVICE_TYPE: u16 = #device_type; });
+    }
+    if is_mcxa1() {
+        generated.extend([generate_instance_calls()]);
     }
     if !is_mcxn() && !is_mcxa1() {
         generated.extend([
@@ -267,7 +268,8 @@ fn generate_cc_gates() -> TokenStream {
         if is_mcxn() && !matches!(peripheral.name, "GPIO0" | "GPIO1" | "PORT0" | "PORT1" | "OSTIMER0") {
             continue;
         }
-        if is_mcxa1() && !matches!(peripheral.name, "OSTIMER0") {
+        // MCXA1xx: only peripherals on `mcxa/*` drivers; `mcx/a/a1/*` ones have no embassy driver.
+        if is_mcxa1() && !peripheral.driver_name.starts_with("mcxa/") {
             continue;
         }
         let Some(gate) = peripheral.gate.as_ref() else {
@@ -350,6 +352,11 @@ fn generate_instance_calls() -> TokenStream {
             // Only use peripherals that have a driver
             continue;
         }
+
+        // MCXA1xx: only peripherals on `mcxa/*` drivers; `mcx/a/a1/*` ones have no embassy driver.
+        if is_mcxa1() && !peripheral.driver_name.starts_with("mcxa/") {
+            continue;
+        }        
 
         let name = peripheral.name.trim_end_matches(|c: char| c.is_ascii_digit());
         if name.is_empty() {

@@ -170,13 +170,13 @@ embassy-time-queue-utils = { version = "0.3.2", path = "../embassy-time-queue-ut
 grounded = { version = "0.2.1", features = ["cas", "critical-section"] }
 maitake-sync = { version = "0.3.0", default-features = false, features = ["critical-section", "no-cache-pad"] }
 nb = "1.1.0"
-nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "ac7689481a75e58143de8867da6c3ac0f51968b6", features = ["rt"] }
+nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "2d1cb09275d92409b789d136750673139a93c820", features = ["rt"] }
 pastey = "0.2.3"
 
 rand-core-10 = { package = "rand_core", version = "0.10" }
 
 [build-dependencies]
-nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "ac7689481a75e58143de8867da6c3ac0f51968b6", default-features = false, features = ["metadata"] }
+nxp-pac = { git = "https://github.com/idaniel86/nxp-pac.git", rev = "2d1cb09275d92409b789d136750673139a93c820", default-features = false, features = ["metadata"] }
 proc-macro2 = "1.0.106"
 quote = "1.0.45"
 convert_case = "0.12"

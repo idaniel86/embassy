@@ -1,6 +1,7 @@
 //! Module for MCXA1xx family
 
 use crate::_generated::Peripherals;
+use crate::interrupt::InterruptExt;
 
 /// Initialize HAL with configuration (mirrors embassy-imxrt style). Minimal: just take peripherals.
 /// Also applies configurable NVIC priority for the OSTIMER OS_EVENT interrupt (no enabling).
@@ -8,6 +9,14 @@ pub fn init(cfg: crate::config::Config) -> Peripherals {
     // Might not need to be mutable if none of the `...-as-gpio` features are active.
     #[allow(unused_mut)]
     let mut peripherals = Peripherals::take();
+
+    crate::interrupt::GPIO0.set_priority(cfg.gpio_interrupt_priority);
+    crate::interrupt::GPIO1.set_priority(cfg.gpio_interrupt_priority);
+    crate::interrupt::GPIO2.set_priority(cfg.gpio_interrupt_priority);
+    crate::interrupt::GPIO3.set_priority(cfg.gpio_interrupt_priority);
+    // The small parts (A13x/A142/A143/A152/A153) have no port 4.
+    #[cfg(peri_gpio4)]
+    crate::interrupt::GPIO4.set_priority(cfg.gpio_interrupt_priority);    
 
     // Configure clocks
     crate::clocks::init(cfg.clock_cfg).unwrap();
@@ -20,6 +29,51 @@ pub fn init(cfg: crate::config::Config) -> Peripherals {
     unsafe {
         cortex_m::interrupt::enable();
     }
+
+    // Enable GPIO clocks
+    unsafe {
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::PORT0>(&crate::clocks::periph_helpers::NoConfig);
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::GPIO0>(&crate::clocks::periph_helpers::NoConfig);
+
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::PORT1>(&crate::clocks::periph_helpers::NoConfig);
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::GPIO1>(&crate::clocks::periph_helpers::NoConfig);
+
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::PORT2>(&crate::clocks::periph_helpers::NoConfig);
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::GPIO2>(&crate::clocks::periph_helpers::NoConfig);
+
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::PORT3>(&crate::clocks::periph_helpers::NoConfig);
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::GPIO3>(&crate::clocks::periph_helpers::NoConfig);
+
+        // The small parts have no port 4.
+        #[cfg(peri_port4)]
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::PORT4>(&crate::clocks::periph_helpers::NoConfig);
+        #[cfg(peri_gpio4)]
+        let _ = crate::clocks::enable_and_reset::<crate::peripherals::GPIO4>(&crate::clocks::periph_helpers::NoConfig);
+    }
+
+    // import may be unused if none of the following features are set
+    #[allow(unused_imports)]
+    use crate::gpio::SealedPin;
+
+    // If we are not using SWD pins for SWD reasons, make them floating inputs
+    #[cfg(feature = "swd-as-gpio")]
+    {
+        peripherals.P0_0.set_as_disabled();
+        peripherals.P0_1.set_as_disabled();
+    }
+    #[cfg(feature = "swd-swo-as-gpio")]
+    {
+        peripherals.P0_2.set_as_disabled();
+    }
+    #[cfg(feature = "jtag-extras-as-gpio")]
+    {
+        peripherals.P0_3.set_as_disabled();
+    }
+    #[cfg(feature = "dangerous-reset-as-gpio")]
+    {
+        // DANGER DANGER DANGER
+        peripherals.P1_29.set_as_disabled();
+    }   
 
     peripherals
 }
